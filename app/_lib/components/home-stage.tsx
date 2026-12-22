@@ -58,9 +58,12 @@ export default function HomeStage({ titles, posts, total, projects }: {
         let TL: { e0: number; h0: number; d0: number; end: number }[] = [];
 
         const hero = (glyphs: Glyph[]): Placed => {
-            const units = glyphs.reduce((a, c) => a + c.adv, 0);
-            const em = Math.min((W * 0.9) / (units / 1000), H * 0.34);
-            const h = layoutHeading(glyphs, 1e6, em);
+            // one word to a line, so two words are set as large as the longer one allows
+            const words = [0];
+            for (const g of glyphs) { if (g.ch === " ") words.push(0); else words[words.length - 1] += g.adv; }
+            const wide = Math.max(...words) / 1000;
+            const em = Math.min((W * 0.9) / wide, H * (words.length > 1 ? 0.6 / words.length : 0.34));
+            const h = layoutHeading(glyphs, wide * em + 1, em, 0);
             return { h, ox: (W - h.width) / 2, oy: H * 0.5 - h.height / 2 };
         };
         const laySnow = () => {

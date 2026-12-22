@@ -188,10 +188,11 @@ class Blanket {
     private total: number;
     readonly w: number;
     readonly h: number;
+    readonly em: number;
 
     constructor(heading: Heading, private dpr: number) {
         const m = rasterise(heading);
-        this.w = m.w; this.h = m.h;
+        this.w = m.w; this.h = m.h; this.em = heading.s * 1000;
         this.cv.width = Math.ceil((m.w + 2 * PAD) * dpr);
         this.cv.height = Math.ceil((m.h + 2 * PAD) * dpr);
         this.ctx = this.cv.getContext("2d")!;
@@ -343,15 +344,15 @@ export class Snow {
         if (!this.gust && this.idle > GUST_AFTER) {
             const c = b.covered();
             if (c) {
-                const w = Math.max(b.h * 0.42, 60);
+                const w = Math.max(b.em * 0.42, 60);
                 this.gust = { a: { x: c.x - w, y: c.y + w * 0.35 }, b: { x: c.x + w, y: c.y - w * 0.35 }, t: 0 };
             }
         }
         if (this.gust) {
             const g = this.gust, u0 = g.t;
             g.t = Math.min(1, g.t + dt / 0.7);
-            const at = (u: number) => ({ x: lerp(g.a.x, g.b.x, u), y: lerp(g.a.y, g.b.y, u) + Math.sin(u * 6.283) * b.h * 0.05 });
-            this.sweep(at(u0), at(g.t), Math.max(b.h * 0.075, 17));
+            const at = (u: number) => ({ x: lerp(g.a.x, g.b.x, u), y: lerp(g.a.y, g.b.y, u) + Math.sin(u * 6.283) * b.em * 0.05 });
+            this.sweep(at(u0), at(g.t), Math.max(b.em * 0.075, 17));
             if (g.t >= 1) { this.gust = null; this.idle = GUST_AFTER - 2.2; }
         }
     }
@@ -361,7 +362,8 @@ export class Snow {
         if (this.still || this.slide >= 0) return;
         const h = this.words[this.at];
         if (!h) return;
-        const p = { x, y }, r = h.height * (this.drift ? 0.085 : touch ? 0.17 : 0.13);
+        const p = { x, y }, em = h.s * 1000;
+        const r = this.drift ? Math.max(em * 0.085, 12) : Math.max(em * 0.16, touch ? 20 : 30);
         this.sweep(this.last ?? p, p, r);
         this.last = p;
         this.idle = 0;

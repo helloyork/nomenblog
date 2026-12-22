@@ -15,7 +15,7 @@ export type Glyph = {
 export const EM_TOP = -880;
 
 /** What the Christmas snow on the home page hides under NOMEN. */
-export const GREETING = "圣诞快乐";
+export const GREETING = "MERRY CHRISTMAS";
 
 /** Two colours, swapped from page to page. */
 export type Scheme = "paper" | "ink";
