@@ -4,7 +4,8 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { useIsPresent } from "framer-motion";
 import { diveCam, drawHeading, layoutHeading, lerp, sstep, clamp01, type Cam, type Heading } from "@lib/chuanzi/engine";
-import { schemeColors, type Glyph, type Scheme } from "@lib/chuanzi/types";
+import { isSnowSeason, Snow } from "@lib/chuanzi/snow";
+import { GREETING, schemeColors, type Glyph, type Scheme } from "@lib/chuanzi/types";
 import CopyButton from "./copy-button";
 
 export type HomePost = { title: string; href: string; date: string; preview?: string };
@@ -22,6 +23,8 @@ const SCREENS: Screen[] = [
 const PLAN = [[0, 0.35, 1.6], [0.45, 0.9, 1.6], [0.45, 1.0, 1.6], [0.45, 0.8, 1.6], [0.45, 0.9, 0]];
 
 type Placed = { h: Heading; ox: number; oy: number; box?: { x: number; y: number; w: number; h: number; side: boolean } };
+/** Typed anywhere on the home page, starts the snow out of season and stops it in season. `?snow` in the address starts it too, `?snow=10` ten times as fast. */
+const SNOW_WORD = "snow";
 const ease = (t: number) => 1 - Math.pow(1 - clamp01(t), 3);
 
 /**
@@ -51,7 +54,23 @@ export default function HomeStage({ titles, posts, total, projects }: {
         const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
         let W = 0, H = 0, DPR = 1, raf = 0;
         let placed: Placed[] = [];
+        let snow: Snow | null = null, words: Placed[] = [], fromAbove = false, then = 0, typed = "";
         let TL: { e0: number; h0: number; d0: number; end: number }[] = [];
+
+        const hero = (glyphs: Glyph[]): Placed => {
+            // one word to a line, so two words are set as large as the longer one allows
+            const words = [0];
+            for (const g of glyphs) { if (g.ch === " ") words.push(0); else words[words.length - 1] += g.adv; }
+            const wide = Math.max(...words) / 1000;
+            const em = Math.min((W * 0.9) / wide, H * (words.length > 1 ? 0.6 / words.length : 0.34));
+            const h = layoutHeading(glyphs, wide * em + 1, em, 0);
+            return { h, ox: (W - h.width) / 2, oy: H * 0.5 - h.height / 2 };
+        };
+        const laySnow = () => {
+            if (!snow) return;
+            words = [placed[0], hero(titles[GREETING])];
+            snow.resize(words.map((w) => w.h), W, H, DPR, fromAbove);
+        };
 
         const layout = () => {
             W = window.innerWidth; H = window.innerHeight;
@@ -61,11 +80,7 @@ export default function HomeStage({ titles, posts, total, projects }: {
             placed = SCREENS.map((s, i) => {
                 const glyphs = titles[s.title];
                 const units = glyphs.reduce((a, c) => a + c.adv, 0);
-                if (i === 0) {
-                    const em = Math.min((W * 0.9) / (units / 1000), H * 0.34);
-                    const h = layoutHeading(glyphs, 1e6, em);
-                    return { h, ox: (W - h.width) / 2, oy: H * 0.5 - h.height / 2 };
-                }
+                if (i === 0) return hero(glyphs);
                 // the title's width in ems: short words sit beside their content, long ones above it
                 const wide = units / 1000, side = W >= 900 && H >= 560 && wide <= 3;
                 if (side) {
@@ -89,6 +104,7 @@ export default function HomeStage({ titles, posts, total, projects }: {
             let y = 0;
             TL = PLAN.map(([en, ho, dv]) => { const s = { e0: y, h0: 0, d0: 0, end: 0 }; y += en * H; s.h0 = y; y += ho * H; s.d0 = y; y += dv * H; s.end = y; return s; });
             tr.style.height = `${Math.round(y + H)}px`;
+            laySnow();
         };
 
         const stateAt = (y: number) => {
@@ -103,12 +119,12 @@ export default function HomeStage({ titles, posts, total, projects }: {
             return { i: 0, ph: "hold" as const, u: 0 };
         };
 
-        const frame = () => {
+        const frame = (now: number) => {
             raf = 0;
             if (leaving.current) return;
             const y = window.scrollY - (tr.getBoundingClientRect().top + window.scrollY);
             const s = stateAt(Math.max(0, y));
-            const p = placed[s.i], scr = SCREENS[s.i], { bg, fg } = schemeColors(scr.scheme);
+            const p = snow && s.i === 0 ? words[snow.word] : placed[s.i], scr = SCREENS[s.i], { bg, fg } = schemeColors(scr.scheme);
             const C: [number, number] = [W / 2, H / 2];
             let cam: Cam = { z: 1, T: C, T2: C }, e = 0, a = 1;
             if (s.ph === "enter") { a = ease(s.u); cam = { z: lerp(0.86, 1, a), T: C, T2: C }; }
@@ -123,6 +139,13 @@ export default function HomeStage({ titles, posts, total, projects }: {
             ctx.fillStyle = bg;
             ctx.fillRect(0, 0, cv.width, cv.height);
             drawHeading(ctx, p.h, p.ox, p.oy, cam, DPR, fg, a);
+            if (snow) {
+                const dt = then ? Math.min(0.05, (now - then) / 1000) : 0;
+                then = now;
+                snow.step(dt, s.i === 0 && s.ph === "hold", Math.log(cam.z), s.i);
+                if (s.i === 0) snow.drawSettled(ctx, { cam, dpr: DPR, ox: p.ox, oy: p.oy }, clamp01(e / 0.22));
+                snow.drawFalling(ctx, DPR, scr.scheme === "ink" ? lerp(0.45, 1, sstep(0, 0.3, e)) : 1);
+            }
 
             nodes.current.forEach((n, j) => {
                 if (!n) return;
@@ -137,11 +160,43 @@ export default function HomeStage({ titles, posts, total, projects }: {
             });
             st.dataset.scheme = scr.scheme;
             document.documentElement.dataset.scheme = scr.scheme;
+            if (snow && !reduce) schedule();
         };
         const schedule = () => { if (!raf && !leaving.current) raf = requestAnimationFrame(frame); };
         const refresh = () => { layout(); schedule(); };
 
+        const setSnow = (on: boolean, above: boolean, speed = 1) => {
+            snow = on ? new Snow(reduce, speed) : null;
+            fromAbove = above; then = 0;
+            // sideways strokes wipe, up and down still scrolls
+            st.style.touchAction = on ? "pan-y" : "";
+            laySnow();
+            schedule();
+        };
+        const onKey = (ev: KeyboardEvent) => {
+            if (ev.metaKey || ev.ctrlKey || ev.altKey || !/^[a-z]$/i.test(ev.key)) return;
+            typed = (typed + ev.key.toLowerCase()).slice(-SNOW_WORD.length);
+            if (typed === SNOW_WORD) { typed = ""; setSnow(!snow, true); }
+        };
+        const onBrush = (ev: PointerEvent) => {
+            if (!snow) return;
+            const s = stateAt(Math.max(0, -tr.getBoundingClientRect().top)), w = words[snow.word];
+            if (s.i !== 0 || s.ph !== "hold") return;
+            const box = st.getBoundingClientRect();
+            snow.brush(ev.clientX - box.left - w.ox, ev.clientY - box.top - w.oy, ev.pointerType === "touch");
+        };
+        const onLift = () => snow?.lift();
+
         refresh();
+        const asked = new URLSearchParams(location.search).get("snow");
+        if (asked !== null || isSnowSeason()) setSnow(true, false, Math.min(40, Math.max(1, Number(asked) || 1)));
+
+        window.addEventListener("keydown", onKey);
+        st.addEventListener("pointerdown", onBrush);
+        st.addEventListener("pointermove", onBrush);
+        st.addEventListener("pointerup", onLift);
+        st.addEventListener("pointercancel", onLift);
+        st.addEventListener("pointerleave", onLift);
 
         window.addEventListener("scroll", schedule, { passive: true });
         window.addEventListener("resize", refresh);
@@ -151,6 +206,12 @@ export default function HomeStage({ titles, posts, total, projects }: {
             cancelAnimationFrame(raf);
             window.removeEventListener("scroll", schedule);
             window.removeEventListener("resize", refresh);
+            window.removeEventListener("keydown", onKey);
+            st.removeEventListener("pointerdown", onBrush);
+            st.removeEventListener("pointermove", onBrush);
+            st.removeEventListener("pointerup", onLift);
+            st.removeEventListener("pointercancel", onLift);
+            st.removeEventListener("pointerleave", onLift);
             delete document.documentElement.dataset.home;
         };
     }, [titles]);
