@@ -207,6 +207,12 @@ html { background: var(--bg); scrollbar-color: var(--mute) var(--bg); }
 .n-video { position: relative; aspect-ratio: 16 / 9; background: var(--fg); }
 .n-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; }
 @media (max-width: 640px) { .n-pair { grid-template-columns: 1fr; } }
+.n-clips button { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: -1px; padding: 10px 14px; border: 1px solid var(--fg); background: none; color: inherit; font: 400 15px/1.6 var(--sans); text-align: left; cursor: pointer; }
+.n-clips button:hover, .n-clips button[data-active] { background: var(--fg); color: var(--bg); }
+.n-clips button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.n-clips svg { flex: none; width: 12px; height: 12px; fill: currentColor; }
+.n-clips-bar { display: flex; align-items: center; gap: 14px; margin-top: 10px; font: 400 12px/1.6 var(--mono); color: var(--mute); }
+.n-clips-bar input { flex: 1; min-width: 0; accent-color: var(--fg); }
 
 /* ---------- projects ---------- */
 .n-proj { display: grid; grid-template-columns: minmax(0, 1fr) 9em; column-gap: clamp(14px, 2.4vw, 36px); row-gap: 4px; padding: 18px 12px; margin-inline: -12px; text-decoration: none; }
