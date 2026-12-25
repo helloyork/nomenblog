@@ -65,6 +65,20 @@ export const Projects = [
         link: "https://github.com/helloyork/AnimeBoot"
     },
     {
+        title: "SoundHUD",
+        subtitle: "C++ / Win32",
+        status: "In Progress",
+        description: "A Game Bar for sound on Windows: hold a hotkey for a wheel that switches the output device, mutes or solos the app in front, or saves the last 30 seconds of sound.",
+        link: "https://github.com/helloyork/SoundHUD"
+    },
+    {
+        title: "DesktopTilt",
+        subtitle: "C++ / Win32",
+        status: "In Progress",
+        description: "Another Win+Tab for Windows 11: the live desktop steps back and tilts aside to make room for the open windows and virtual desktops.",
+        link: "https://github.com/helloyork/DesktopTilt"
+    },
+    {
         title: "Micula",
         subtitle: "C++17",
         status: "In Progress",
